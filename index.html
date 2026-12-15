@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>تطبيق المريض | منصة الرضا للرعاية التمريضية</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -84,6 +87,10 @@
           <i data-lucide="user-check" class="w-4 h-4"></i>
           <span>ملف الممرض</span>
         </button>
+        <button data-patient-tab="settings" data-top-p-nav="settings" class="patient-tab-btn px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 text-slate-700 hover:bg-white transition flex items-center gap-1.5">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>الإعدادات</span>
+        </button>
         <button data-app-view="certificate" class="app-nav-btn px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 text-amber-800 bg-amber-50 hover:bg-amber-100 transition flex items-center gap-1.5 border border-amber-200">
           <i data-lucide="award" class="w-4 h-4 text-amber-600"></i>
           <span>شهادة التوثيق</span>
@@ -100,6 +107,11 @@
           <span class="text-slate-500 font-medium">توقيت المنطقة (سوريا)</span>
           <span id="syria-clock" class="font-bold text-teal-800">--:--</span>
         </div>
+        <button type="button" id="btn-enable-sys-notifs"
+                class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1 transition">
+          <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">تفعيل التنبيهات</span>
+        </button>
         <a id="header-call-btn" href="tel:0938666608"
            class="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-2 rounded-xl text-xs font-bold hidden sm:flex items-center gap-1 shadow-sm transition">
           <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
@@ -116,6 +128,25 @@
 
   <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+    <!-- App Update Announcement Banner (Managed from Control Panel) -->
+    <div id="app-update-banner" class="hidden mb-4 bg-gradient-to-r from-sky-700 to-teal-700 text-white rounded-2xl p-3.5 shadow-md flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs">
+        <i data-lucide="sparkles" class="w-5 h-5 text-amber-300 shrink-0"></i>
+        <div>
+          <strong class="block text-sm" id="update-banner-title">يتوفر تحديث جديد للتطبيق</strong>
+          <span id="update-banner-msg" class="text-sky-100"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="update-banner-link" href="#" target="_blank" rel="noopener noreferrer"
+           class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl text-xs transition hidden">
+          تحميل التحديث
+        </a>
+        <button type="button" id="btn-dismiss-update" class="bg-white/20 hover:bg-white/30 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition">
+          تحديث الآن
+        </button>
+      </div>
+    </div>
 
     <!-- ==================== 1. PATIENT APP VIEW ==================== -->
     <section id="view-patient" class="app-view space-y-6">
@@ -408,6 +439,10 @@
             <h2 class="text-lg font-extrabold text-slate-900">الطلبات المرسلة وحالتها المباشرة</h2>
             <p class="text-xs text-slate-500">تتحدث حالة طلبك تلقائياً فور استجابة الممرض</p>
           </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-read-all-orders" class="text-xs font-bold bg-teal-50 text-teal-800 hover:bg-teal-100 px-3 py-1.5 rounded-lg border border-teal-200 transition">قراءة الكل</button>
+            <button type="button" id="btn-delete-all-orders" class="text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 px-3 py-1.5 rounded-lg border border-rose-200 transition">حذف الكل</button>
+          </div>
         </div>
         <div id="patient-orders-list" class="space-y-3"></div>
       </div>
@@ -449,26 +484,54 @@
           </div>
         </div>
       </div>
+
+      <!-- Patient Tab: Settings (Edit Auto-Fill Info & Notifications) -->
+      <div id="patient-tab-settings" class="patient-tab-panel hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5 max-w-xl mx-auto">
+        <div class="border-b border-slate-100 pb-3">
+          <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <i data-lucide="settings" class="w-5 h-5 text-teal-700"></i>
+            <span>إعدادات المريض والملء التلقائي</span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">عدّل اسمك ورقم هاتفك وموقعك الافتراضي ليتم تعبئتها تلقائياً في جميع طلباتك</p>
+        </div>
+        <form id="patient-settings-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">الاسم الكامل *</label>
+            <input id="settings-patient-name" type="text" required placeholder="أدخل الاسم الثلاثي"
+                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم الهاتف *</label>
+            <input id="settings-patient-phone" type="tel" required placeholder="مثال: 09xxxxxxxx"
+                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">الموقع الافتراضي (اختياري)</label>
+            <input id="settings-patient-location" type="text" placeholder="مثال: نبل - الحي الشمالي"
+                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+          </div>
+          <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold py-2.5 rounded-xl text-sm shadow transition">
+            حفظ معلومات الملء التلقائي
+          </button>
+        </form>
+      </div>
     </section>
 
     <!-- ==================== 2. NURSE APP VIEW ==================== -->
     <section id="view-nurse" class="app-view hidden space-y-6">
-      <!-- Password Gate for Nurse Incoming Requests -->
-      <div id="nurse-auth-gate" class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow-md p-6 space-y-4">
-        <div class="text-center space-y-2">
+      <!-- Password Gate for Nurse & Control Panel -->
+      <div id="nurse-auth-gate" class="max-w-sm mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg p-6 space-y-4">
+        <div class="text-center space-y-1.5">
           <div class="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto">
             <i data-lucide="lock" class="w-7 h-7"></i>
           </div>
-          <h2 class="text-lg font-extrabold text-slate-900">دخول الممرض — الطلبات المسجلة والواردة</h2>
-          <p class="text-xs text-slate-500">أدخل كلمة المرور الخاصة لعرض الطلبات الواردة وإدارة الحالات</p>
+          <h2 class="text-lg font-extrabold text-slate-900">دخول الممرض ولوحة التحكم</h2>
+          <p class="text-xs text-slate-500">أدخل كلمة المرور الخاصة لفتح واجهة الممرض ولوحة التحكم</p>
         </div>
         <form id="nurse-login-form" class="space-y-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
-            <input id="nurse-password-input" type="password" required placeholder="أدخل كلمة المرور"
-                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
-          </div>
-          <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2.5 rounded-xl text-sm transition">
+          <input id="nurse-password-input" type="password" required placeholder="أدخل كلمة المرور"
+                 class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-center text-base font-bold text-slate-900 outline-none focus:ring-2 focus:ring-teal-500" />
+          <button type="submit" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold py-3 rounded-xl text-sm shadow transition">
             فتح واجهة الممرض
           </button>
         </form>
@@ -713,10 +776,24 @@
               <form id="admin-change-pwd-form" class="flex flex-wrap items-end gap-2">
                 <div class="flex-1 min-w-[160px]">
                   <label class="block text-xs font-bold text-slate-700 mb-1">تعديل كلمة المرور (بدون كلمة سر قديمة)</label>
-                  <input id="admin-new-password" type="text" required placeholder="أدخل كلمة المرور الجديدة"
+                  <input id="admin-new-password" type="text" inputmode="numeric" required placeholder="أدخل الرمز الرقمي الجديد"
                          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-teal-500" />
                 </div>
                 <button type="submit" class="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-xl text-xs font-bold">حفظ كلمة المرور</button>
+              </form>
+            </div>
+            <div class="border-t border-slate-100 pt-3 mt-2">
+              <form id="admin-update-broadcast-form" class="space-y-2">
+                <p class="text-xs font-extrabold text-slate-800">إعلام المستخدمين بتحديث جديد (يظهر فوراً للنسخ السابقة):</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="upd-version" type="text" placeholder="رقم الإصدار (مثلاً: 2.0)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
+                  <input id="upd-url" type="url" placeholder="رابط تحميل APK الجديد (اختياري)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
+                </div>
+                <input id="upd-msg" type="text" placeholder="رسالة التحديث للمرضى (مثلاً: تم تفعيل الإشعارات وتحسين الخرائط)" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
+                <div class="flex gap-2">
+                  <button type="submit" class="bg-sky-700 hover:bg-sky-800 text-white px-4 py-1.5 rounded-xl text-xs font-bold">نشر إشعار التحديث</button>
+                  <button type="button" id="btn-hide-update-broadcast" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold">إخفاء الإشعار</button>
+                </div>
               </form>
             </div>
           </div>
@@ -874,6 +951,7 @@
         },
         patientProfile: { name: '', phone: '' },
         nurseLight: 'green',
+        appUpdate: { active: false, version: '2.0', message: '', url: '' },
         procedures: [
           { id: 'p1', name: 'قياس الضغط والسكري والعلامات الحيوية', icon: 'activity' },
           { id: 'p2', name: 'تركيب سيروم وريدي وإعطاء محاليل', icon: 'droplets' },
@@ -937,6 +1015,7 @@
           telegramToken: state.telegramToken,
           telegramChatId: state.telegramChatId,
           nurseLight: state.nurseLight,
+          appUpdate: state.appUpdate,
           ownership: state.ownership,
           procedures: state.procedures,
           nurses: state.nurses,
@@ -954,7 +1033,9 @@
         if (cloudData.password) state.password = cloudData.password;
         if (cloudData.telegramToken) state.telegramToken = cloudData.telegramToken;
         if (typeof cloudData.telegramChatId === 'string') state.telegramChatId = cloudData.telegramChatId;
+        const prevNotifCount = (state.patientNotifications.length + state.nurseNotifications.length);
         if (cloudData.nurseLight) state.nurseLight = cloudData.nurseLight;
+        if (cloudData.appUpdate) state.appUpdate = cloudData.appUpdate;
         if (cloudData.ownership) state.ownership = cloudData.ownership;
         if (Array.isArray(cloudData.procedures)) state.procedures = cloudData.procedures;
         if (Array.isArray(cloudData.nurses)) state.nurses = cloudData.nurses;
@@ -965,6 +1046,11 @@
         state.patientProfile = localProfile;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         renderAll();
+        const newNotifCount = (state.patientNotifications.length + state.nurseNotifications.length);
+        if (newNotifCount > prevNotifCount) {
+          const latest = state.patientNotifications[0] || state.nurseNotifications[0];
+          if (latest) triggerSystemNotification(latest.title, latest.body);
+        }
       }
 
       async function pushCloudState() {
@@ -1441,6 +1527,7 @@
         renderNurses();
         renderOrders();
         renderNotifications();
+        renderUpdateBanner();
         if (window.lucide) lucide.createIcons();
       }
 
@@ -1566,7 +1653,7 @@
       document.getElementById('req-friday-free').addEventListener('change', updateCostPreview);
 
       document.getElementById('btn-edit-patient-profile').addEventListener('click', () => {
-        document.getElementById('req-patient-name').focus();
+        const stBtn = document.querySelector('[data-patient-tab="settings"]'); if (stBtn) stBtn.click();
       });
 
       // Urgent Quick Request (Phone Only - Instant Send)
@@ -1673,6 +1760,10 @@
         window.open(`https://wa.me/${cleanPhone}?text=${msg}`, '_blank', 'noopener');
       });
 
+      function setNurseNavVisible(visible) {
+        
+      }
+
       // Nurse Login
       document.getElementById('nurse-login-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1681,8 +1772,10 @@
           nurseUnlocked = true;
           document.getElementById('nurse-auth-gate').classList.add('hidden');
           document.getElementById('nurse-workspace').classList.remove('hidden');
+          setNurseNavVisible(true);
           showToast('تم فتح واجهة الممرض بنجاح', 'success');
         } else {
+          document.getElementById('nurse-password-input').value = '';
           showToast('كلمة المرور غير صحيحة', 'error');
         }
       });
@@ -1692,6 +1785,7 @@
         document.getElementById('nurse-password-input').value = '';
         document.getElementById('nurse-auth-gate').classList.remove('hidden');
         document.getElementById('nurse-workspace').classList.add('hidden');
+        setNurseNavVisible(false);
       });
 
       // Admin Login
@@ -2027,6 +2121,145 @@
           if (nextIdx !== cur) navBtns[nextIdx].click();
         }, { passive: true });
       })();
+
+      // System Notification Helper (via Service Worker for Android APK/PWA)
+      function triggerSystemNotification(title, body) {
+        try {
+          if (!('Notification' in window) || Notification.permission !== 'granted') return;
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then((reg) => {
+              reg.showNotification(title, {
+                body,
+                icon: './icon-192.png',
+                badge: './icon-192.png',
+                vibrate: [200, 100, 200]
+              });
+            }).catch(() => {});
+          } else {
+            new Notification(title, { body, icon: './icon-192.png' });
+          }
+        } catch (e) {}
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      const notifBtn = document.getElementById('btn-enable-sys-notifs');
+      if (notifBtn) {
+        const updateNotifBtnState = () => {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            notifBtn.className = 'bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1';
+            const sp = notifBtn.querySelector('span');
+            if (sp) sp.textContent = 'التنبيهات مفعّلة';
+          }
+        };
+        updateNotifBtnState();
+        notifBtn.addEventListener('click', async () => {
+          if (!('Notification' in window)) {
+            showToast('يرجى تثبيت نسخة PWABuilder APK لتفعيل إشعارات النظام.', 'warning');
+            return;
+          }
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            updateNotifBtnState();
+            triggerSystemNotification('منصة الرضا للتمريض', 'تم تفعيل الإشعارات الخارجية بنجاح!');
+            showToast('تم تفعيل الإشعارات الخارجية بنجاح', 'success');
+          } else {
+            showToast('يرجى السماح بالإشعارات من إعدادات الهاتف.', 'warning');
+          }
+        });
+      }
+
+      // Patient Sent Orders: Read All & Delete All
+      const btnReadAllOrders = document.getElementById('btn-read-all-orders');
+      if (btnReadAllOrders) {
+        btnReadAllOrders.addEventListener('click', () => {
+          state.orders.forEach(o => { o.patientRead = true; });
+          state.patientNotifications.forEach(n => { n.read = true; });
+          saveState();
+          renderAll();
+          showToast('تم تحديد جميع الطلبات كمقروءة', 'success');
+        });
+      }
+      const btnDelAllOrders = document.getElementById('btn-delete-all-orders');
+      if (btnDelAllOrders) {
+        btnDelAllOrders.addEventListener('click', () => {
+          state.orders = [];
+          saveState();
+          renderAll();
+          showToast('تم حذف جميع الطلبات المرسلة', 'info');
+        });
+      }
+
+      // Patient Settings Form (Edit Auto-fill Info)
+      const pSettingsForm = document.getElementById('patient-settings-form');
+      if (pSettingsForm) {
+        pSettingsForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('settings-patient-name').value.trim();
+          const phone = document.getElementById('settings-patient-phone').value.trim();
+          const location = document.getElementById('settings-patient-location').value.trim();
+          state.patientProfile = { name, phone, location };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+          renderPatientProfile();
+          if (location) document.getElementById('req-patient-location').value = location;
+          showToast('تم حفظ معلومات الملء التلقائي بنجاح', 'success');
+        });
+      }
+
+      function renderUpdateBanner() {
+        const u = state.appUpdate || {};
+        const banner = document.getElementById('app-update-banner');
+        if (!banner) return;
+        if (u.active && u.message) {
+          document.getElementById('update-banner-title').textContent = 'تحديث جديد متوفر (الإصدار ' + (u.version || '2.0') + ')';
+          document.getElementById('update-banner-msg').textContent = u.message;
+          const link = document.getElementById('update-banner-link');
+          if (u.url) { link.href = u.url; link.classList.remove('hidden'); }
+          else { link.classList.add('hidden'); }
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+        const uv = document.getElementById('upd-version');
+        const um = document.getElementById('upd-msg');
+        const uu = document.getElementById('upd-url');
+        if (uv && !uv.value) uv.value = u.version || '2.0';
+        if (um && !um.value) um.value = u.message || '';
+        if (uu && !uu.value) uu.value = u.url || '';
+      }
+
+      const dismissUpd = document.getElementById('btn-dismiss-update');
+      if (dismissUpd) {
+        dismissUpd.addEventListener('click', () => window.location.reload());
+      }
+
+      const updForm = document.getElementById('admin-update-broadcast-form');
+      if (updForm) {
+        updForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const version = document.getElementById('upd-version').value.trim() || '2.0';
+          const message = document.getElementById('upd-msg').value.trim();
+          const url = document.getElementById('upd-url').value.trim();
+          if (!message) return;
+          state.appUpdate = { active: true, version, message, url };
+          pushNotification('patient', 'تحديث جديد للتطبيق v' + version, message);
+          saveState();
+          renderAll();
+          showToast('تم نشر تنبيه التحديث لجميع المستخدمين!', 'success');
+        });
+      }
+
+      const hideUpdBtn = document.getElementById('btn-hide-update-broadcast');
+      if (hideUpdBtn) {
+        hideUpdBtn.addEventListener('click', () => {
+          state.appUpdate.active = false;
+          saveState();
+          renderAll();
+          showToast('تم إخفاء تنبيه التحديث', 'info');
+        });
+      }
 
       // Init
       renderAll();
