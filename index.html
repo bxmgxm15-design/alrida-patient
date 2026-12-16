@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f766e" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>تطبيق المريض | منصة الرضا للرعاية التمريضية</title>
+  <title>الو ممرض — منصة الرضا للتمريض</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -62,7 +62,7 @@
           <i data-lucide="heart-pulse" class="w-4 h-4"></i>
         </div>
         <div>
-          <h1 id="brand-title" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">منصة الرضا للتمريض</h1>
+          <h1 id="brand-title" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">الو ممرض</h1>
           <p id="brand-subtitle" class="hidden sm:block text-[10px] text-teal-700 font-semibold">مركز وعيادة الرضا — نبل، عبارة النعناع</p>
         </div>
       </div>
@@ -106,11 +106,6 @@
                 class="relative bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 p-2 rounded-xl transition flex items-center justify-center">
           <i data-lucide="bell" class="w-4 h-4"></i>
           <span id="patient-notif-count" class="bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden -top-1.5 -left-1.5 absolute leading-none">0</span>
-        </button>
-        <button type="button" id="btn-enable-sys-notifs"
-                class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-2.5 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1 transition">
-          <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
-          <span class="hidden md:inline">تفعيل التنبيهات</span>
         </button>
         <a id="header-call-btn" href="tel:0938666608"
            class="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-2 rounded-xl text-xs font-bold hidden sm:flex items-center gap-1 shadow-sm transition">
@@ -940,10 +935,10 @@
       const STORAGE_KEY = 'alrida_nursing_platform_v1';
       const DEFAULT_STATE = {
         password: 'nursyahya',
-        pushServerUrl: '',
+        pushServerUrl: 'https://alrida-push.netlify.app',
         fcmTokens: { nurses: [], patients: {} },
         telegramToken: '9097536344:AAEm-vf6Oi8PW1NglyC7wCvvGAbdKQGT_pA',
-        telegramChatId: '',
+        telegramChatId: '@yahyanursbot',
         ownership: {
           nurseName: 'يحيى حسان نشاب',
           phone: '0938666608',
@@ -1034,6 +1029,8 @@
         const localProfile = state.patientProfile;
         if (cloudData.password) state.password = cloudData.password;
         if (cloudData.telegramToken) state.telegramToken = cloudData.telegramToken;
+        if (cloudData.pushServerUrl) state.pushServerUrl = cloudData.pushServerUrl;
+        if (!state.pushServerUrl) state.pushServerUrl = 'https://alrida-push.netlify.app';
         if (typeof cloudData.telegramChatId === 'string') state.telegramChatId = cloudData.telegramChatId;
         const prevNotifCount = (state.patientNotifications.length + state.nurseNotifications.length);
         if (cloudData.nurseLight) state.nurseLight = cloudData.nurseLight;
@@ -2270,32 +2267,6 @@
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
-      }
-
-      const notifBtn = document.getElementById('btn-enable-sys-notifs');
-      if (notifBtn) {
-        const updateNotifBtnState = () => {
-          if ('Notification' in window && Notification.permission === 'granted') {
-            notifBtn.className = 'bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-2 rounded-xl text-[11px] font-bold flex items-center gap-1';
-            const sp = notifBtn.querySelector('span');
-            if (sp) sp.textContent = 'التنبيهات مفعّلة';
-          }
-        };
-        updateNotifBtnState();
-        notifBtn.addEventListener('click', async () => {
-          if (!('Notification' in window)) {
-            showToast('يرجى تثبيت نسخة PWABuilder APK لتفعيل إشعارات النظام.', 'warning');
-            return;
-          }
-          const perm = await Notification.requestPermission();
-          if (perm === 'granted') {
-            updateNotifBtnState();
-            triggerSystemNotification('منصة الرضا للتمريض', 'تم تفعيل الإشعارات الخارجية بنجاح!');
-            showToast('تم تفعيل الإشعارات الخارجية بنجاح', 'success');
-          } else {
-            showToast('يرجى السماح بالإشعارات من إعدادات الهاتف.', 'warning');
-          }
-        });
       }
 
       // Patient Sent Orders: Read All & Delete All
