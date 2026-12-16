@@ -940,6 +940,8 @@
       const STORAGE_KEY = 'alrida_nursing_platform_v1';
       const DEFAULT_STATE = {
         password: 'nursyahya',
+        pushServerUrl: '',
+        fcmTokens: { nurses: [], patients: {} },
         telegramToken: '9097536344:AAEm-vf6Oi8PW1NglyC7wCvvGAbdKQGT_pA',
         telegramChatId: '',
         ownership: {
@@ -1046,6 +1048,7 @@
         state.patientProfile = localProfile;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         renderAll();
+      initCapacitorPush();
         const newNotifCount = (state.patientNotifications.length + state.nurseNotifications.length);
         if (newNotifCount > prevNotifCount) {
           const latest = state.patientNotifications[0] || state.nurseNotifications[0];
@@ -1714,6 +1717,8 @@
           createdAt: new Date().toLocaleString('ar-SY')
         };
 
+        localStorage.setItem('alrida_last_phone', phone);
+        const tok = localStorage.getItem('alrida_fcm_token'); if (tok) registerPushToken(tok);
         state.orders.unshift(order);
         pushNotification('nurse', '🚨 طلب مستعجل فوري!', `رقم الهاتف: ${phone} — يرجى التواصل فوراً`);
         pushNotification('admin', '🚨 إشعار طوارئ عاجل', `طلب مستعجل فوري من الرقم: ${phone}`);
@@ -1762,6 +1767,8 @@
           createdAt: new Date().toLocaleString('ar-SY')
         };
 
+        localStorage.setItem('alrida_last_phone', phone);
+        const tok = localStorage.getItem('alrida_fcm_token'); if (tok) registerPushToken(tok);
         state.orders.unshift(order);
         pushNotification('nurse', `طلب جديد (${priority})`, `${name} — ${order.procedureName} في ${location}`);
         pushNotification('admin', `طلب وارد إلى لوحة التحكم`, `المريض: ${name} | الحالة: ${order.procedureName} (${priority})`);
@@ -2153,7 +2160,97 @@
       })();
 
       // System Notification Helper (via Service Worker for Android APK/PWA)
-      function triggerSystemNotification(title, body) {
+      const APP_MODE = 'patient';
+
+    // FCM Push Notifications (Capacitor + Netlify/Worker Sender)
+    function getNormalizedPushUrl() {
+      const raw = (state.pushServerUrl || '').trim();
+      if (!raw) return '';
+      if (raw.includes('.netlify.app') && !raw.includes('/.netlify/functions/')) {
+        return raw.replace(/\/+$/, '') + '/.netlify/functions/send-push';
+      }
+      return raw;
+    }
+
+    async function sendPushViaServer(tokens, title, body) {
+      const url = getNormalizedPushUrl();
+      const cleanTokens = Array.from(new Set((tokens || []).filter(Boolean)));
+      if (!url || !cleanTokens.length) return;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tokens: cleanTokens, title, body })
+        });
+      } catch (e) {}
+    }
+
+    function registerPushToken(tokenVal) {
+      if (!tokenVal) return;
+      if (!state.fcmTokens) state.fcmTokens = { nurses: [], patients: {} };
+      if (!Array.isArray(state.fcmTokens.nurses)) state.fcmTokens.nurses = [];
+      if (!state.fcmTokens.patients || typeof state.fcmTokens.patients !== 'object') state.fcmTokens.patients = {};
+      localStorage.setItem('alrida_fcm_token', tokenVal);
+
+      if (typeof APP_MODE !== 'undefined' && APP_MODE === 'nurse') {
+        if (!state.fcmTokens.nurses.includes(tokenVal)) {
+          state.fcmTokens.nurses.push(tokenVal);
+          saveState();
+        }
+      } else {
+        const pPhone = ((state.patientProfile && state.patientProfile.phone) || localStorage.getItem('alrida_last_phone') || 'guest').trim();
+        if (state.fcmTokens.patients[pPhone] !== tokenVal) {
+          state.fcmTokens.patients[pPhone] = tokenVal;
+          saveState();
+        }
+      }
+    }
+
+    function initCapacitorPush() {
+      if (!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications)) return;
+      try {
+        const PN = window.Capacitor.Plugins.PushNotifications;
+        PN.addListener('registration', (token) => {
+          if (token && token.value) registerPushToken(token.value);
+        });
+        PN.addListener('pushNotificationReceived', (notif) => {
+          const t = notif.title || 'منصة الرضا للتمريض';
+          const b = notif.body || '';
+          if (typeof showToast === 'function') showToast(t + (b ? ': ' + b : ''), 'info');
+          if (typeof triggerSystemNotification === 'function') triggerSystemNotification(t, b);
+        });
+        PN.checkPermissions().then(res => {
+          if (res && res.receive === 'granted') {
+            PN.register();
+          } else {
+            PN.requestPermissions().then(r2 => {
+              if (r2 && r2.receive === 'granted') PN.register();
+            }).catch(() => {});
+          }
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function triggerSystemNotification(title, body) {
+      // Native Capacitor LocalNotifications bridge if running inside APK
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+        try {
+          const LN = window.Capacitor.Plugins.LocalNotifications;
+          LN.requestPermissions().then(res => {
+            if (res && res.display === 'granted') {
+              LN.schedule({
+                notifications: [{
+                  id: Math.floor(Date.now() % 2147483647),
+                  title: title || 'منصة الرضا للتمريض',
+                  body: body || ''
+                }]
+              });
+            }
+          }).catch(() => {});
+          return;
+        } catch (e) {}
+      }
+
         try {
           if (!('Notification' in window) || Notification.permission !== 'granted') return;
           if ('serviceWorker' in navigator) {
